@@ -20,12 +20,11 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. On a phone, browsers allow GPS only on an https address.
 
-## Live sites
+## Live site
 
-- **GitHub Pages**: https://vtc-apps.github.io/New-Shops/. The store data is in `data/stores.enc`, encrypted with a password that the app asks for.
-- **Hostinger**: https://newshop.srv2313559.hstgr.cloud, behind a password.
+https://vtc-apps.github.io/New-Shops/
 
-The server copies the code from the `main` branch each time its `new-shop` project is deployed, and keeps its own copy of the store data.
+GitHub Pages serves it from the `main` branch. The store data is in `data/stores.enc`, encrypted with the password that the app asks for.
 
 ## Libraries
 
