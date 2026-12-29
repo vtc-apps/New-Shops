@@ -101,9 +101,11 @@ function link(href, text, cls) {
   return a;
 }
 const MAPS = 'https://www.google.com/maps/';
-const place = (s) => encodeURIComponent(s.at ? s.at.join(',') : `${s.name}, ${s.address}`.slice(0, 180));
+// Stores without a map point are searched by name, helped by the city their beat code stands for.
+const CITY = {CHD: 'Chandigarh', DDN: 'Dehradun', GUJ: 'Gujarat', JPR: 'Jaipur', KNP: 'Kanpur', LKO: 'Lucknow'};
+const place = (s) => encodeURIComponent(s.at ? s.at.join(',') : [s.name, s.address || CITY[s.beat.split('_')[0]]].filter(Boolean).join(', ').slice(0, 180));
 // With no origin, Google Maps starts from the phone's own location.
-const navigate = (s) => `${MAPS}dir/?api=1&travelmode=driving&destination=${place(s)}` + (s.at ? '&dir_action=navigate' : '');
+const navigate = (s) => s.at ? `${MAPS}dir/?api=1&travelmode=driving&destination=${place(s)}&dir_action=navigate` : `${MAPS}search/?api=1&query=${place(s)}`;
 const route = (list) => `${MAPS}dir/?api=1&travelmode=driving&destination=${place(list.at(-1))}`
   + (list.length > 1 ? '&waypoints=' + list.slice(0, -1).map(place).join('%7C') : '');
 
@@ -140,13 +142,13 @@ function card(s) {
   const a = el('article'), d = el('div'), title = el('b', '', s.name);
   title.append(el('span', 'tag ' + s.kind, {new: 'New', high: 'New, High priority', existing: 'Existing'}[s.kind]));
   d.append(title);
-  if (s.address) d.append(el('p', '', s.address));
+  d.append(el('p', '', s.address || 'Address not on file'));
   d.append(el('p', '', [me && s.at ? far(s.km) + (me.store ? ' from ' + me.store.name : ' away') : '', s.seller, s.beat, s.visit_day ? `Day ${s.visit_day}, stop ${s.stop}` : ''].filter(Boolean).join(' · ')));
   d.append(el('p', '', s.kind === 'existing' ? [s.channel, 'Outlet ID ' + s.id].filter(Boolean).join(' · ') : `${s.type} · Good for ${s.good_for}`));
   if (s.near && !me) d.append(el('p', '', `${far(s.near.km)} from ${s.near.name}`));
   if (s.check_first) d.append(el('p', 'warn', s.check_first + '.'));
   const acts = el('div', 'acts');
-  acts.append(link(navigate(s), 'Navigate', 'btn go'));
+  acts.append(link(navigate(s), s.at ? 'Navigate' : 'Search map', 'btn go'));
   if (s.kind === 'existing' && s.at) {
     const b = el('button', '', 'New shops nearby');
     b.type = 'button'; b.onclick = () => around(s);
