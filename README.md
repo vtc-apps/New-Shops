@@ -4,11 +4,14 @@ A web app for field sellers: every seller and beat, the new shops to visit, and 
 
 ## What it does
 
-- **Find shops near me** uses the phone's GPS and lists shops nearest first, within 500 m to 10 km.
-- **Sellers and beats** lists each seller's beats with their existing stores, new shops and High priority count. Tap a beat to see its shops by visit day.
-- **High priority new shops** shows only those, for all sellers or one.
-- **New shops nearby**, on each existing store, finds new shops around that store.
+- **New / Existing** slide switches every view between new shops and existing stores. On a phone you can also swipe the list.
+- **Near me** uses the phone's GPS and lists shops nearest first, within 500 m to 10 km.
+- **Sellers** lists each seller's beats. Tap a beat to see its shops, with new shops grouped by visit day.
+- **High priority** shows only those new shops, for all sellers or one.
+- **New shops nearby**, on each existing store with a map point, finds new shops around that store.
 - **Navigate** opens Google Maps directions.
+
+On phones, the views are at the bottom and **Map** switches between the list and the map.
 
 ## Run it
 

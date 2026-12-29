@@ -2,21 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <title>New Shops</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
   <h1>New Shops</h1>
   <p>Existing stores in all regions, and new shops in Delhi NCR</p>
-  <nav aria-label="Views" id="views">
-    <button id="gps" class="go" type="button">Find shops near me</button>
-    <button id="home" type="button">Sellers and beats</button>
-    <button id="high" type="button">High priority new shops</button>
-  </nav>
-  <p id="msg" role="status"></p>
 </header>
 <form id="lock" hidden>
   <h2>Sign in</h2>
@@ -25,28 +20,35 @@
   <button id="open" class="go" type="submit">Open the app</button>
   <p id="lockMsg" role="alert"></p>
 </form>
+<div id="slide" role="group" aria-label="Show new shops or existing stores">
+  <button id="showNew" type="button" aria-pressed="true">New <span></span></button>
+  <button id="showOld" type="button" aria-pressed="false">Existing <span></span></button>
+</div>
+<nav aria-label="Views" id="views">
+  <button id="gps" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Near me</button>
+  <button id="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Sellers</button>
+  <button id="high" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.700L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>High priority</button>
+  <button id="flip" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Map</button>
+</nav>
 <form id="filters">
   <label>Seller<select id="seller"></select></label>
   <label>Beat<select id="beat"></select></label>
-  <label>Show<select id="show">
-    <option value="">New and existing</option><option value="new">New stores only</option>
-    <option value="high">High priority new only</option><option value="existing">Existing stores only</option>
-  </select></label>
   <label id="kmBox" hidden>Distance<select id="km">
-    <option value="0.5">Within 500 m</option><option value="1">Within 1 km</option><option value="2" selected>Within 2 km</option>
-    <option value="5">Within 5 km</option><option value="10">Within 10 km</option>
+    <option value="0.5">Within 500 m</option><option value="1">Within 1 km</option>
+    <option value="2" selected>Within 2 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option>
   </select></label>
-  <label>Search<input id="q" type="search" placeholder="Name, address or ID"></label>
+  <label id="find">Search<input id="q" type="search" placeholder="Name, address or ID"></label>
 </form>
+<p id="msg" role="status"></p>
 <main>
   <section id="mapBox">
     <div id="map"></div>
-    <p class="key"><i class="new"></i>New <i class="high"></i>New, High priority <i class="existing"></i>Existing <i class="me"></i>You</p>
+    <p class="key"><i class="new"></i>New <i class="high"></i>High priority <i class="existing"></i>Existing <i class="me"></i>You</p>
   </section>
   <section id="results"><h2 id="count" aria-live="polite">Loading stores</h2><div id="list"></div>
-    <button id="more" type="button" hidden>Show more stores</button></section>
+    <button id="more" type="button" hidden>Show more</button></section>
 </main>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ const PAGE = 60;
 const NONE = 'No seller yet';
 const COLOR = {new: '#0b7a55', high: '#c2410c', existing: '#2f5fa8'};
 let stores = [], limit = PAGE;
+let side = 'new', highOnly = false; // which side of the slide is showing
 let me = null; // the point to search around: {at, accuracy} from GPS, or {at, store} from an existing store
 
 // ---------- data ----------
@@ -70,7 +71,7 @@ async function signIn() {
 }
 function showApp(on) {
   $('lock').hidden = on;
-  for (const e of [$('views'), $('filters'), document.querySelector('main')]) e.hidden = !on;
+  for (const e of [$('slide'), $('views'), $('filters'), document.querySelector('main')]) e.hidden = !on;
 }
 async function lists() {
   // A private host serves the plain lists; a public one has only the locked file.
@@ -131,6 +132,7 @@ function drawMap(list, chosen) {
   }
 }
 function fit(list) {
+  if (!$('map').offsetParent) return; // hidden on phones until Map is tapped
   const pts = list.filter((s) => s.at).map((s) => s.at);
   if (me) pts.push(me.at);
   map.invalidateSize({animate: false});
@@ -140,17 +142,19 @@ function fit(list) {
 // ---------- list ----------
 function card(s) {
   const a = el('article'), d = el('div'), title = el('b', '', s.name);
-  title.append(el('span', 'tag ' + s.kind, {new: 'New', high: 'New, High priority', existing: 'Existing'}[s.kind]));
+  a.className = s.kind;
+  if (s.kind === 'high') title.append(el('span', 'tag', 'High priority'));
   d.append(title);
   d.append(el('p', '', s.address || 'Address not on file'));
-  d.append(el('p', '', [me && s.at ? far(s.km) + (me.store ? ' from ' + me.store.name : ' away') : '', s.seller, s.beat, s.visit_day ? `Day ${s.visit_day}, stop ${s.stop}` : ''].filter(Boolean).join(' · ')));
+  if (me && s.at) d.append(el('p', 'dist', far(s.km) + (me.store ? ' from ' + me.store.name : ' away')));
+  d.append(el('p', '', [s.seller, s.beat, s.visit_day ? `Day ${s.visit_day}, stop ${s.stop}` : ''].filter(Boolean).join(' · ')));
   d.append(el('p', '', s.kind === 'existing' ? [s.channel, 'Outlet ID ' + s.id].filter(Boolean).join(' · ') : `${s.type} · Good for ${s.good_for}`));
   if (s.near && !me) d.append(el('p', '', `${far(s.near.km)} from ${s.near.name}`));
   if (s.check_first) d.append(el('p', 'warn', s.check_first + '.'));
   const acts = el('div', 'acts');
   acts.append(link(navigate(s), s.at ? 'Navigate' : 'Search map', 'btn go'));
   if (s.kind === 'existing' && s.at) {
-    const b = el('button', '', 'New shops nearby');
+    const b = el('button', 'btn', 'New shops nearby');
     b.type = 'button'; b.onclick = () => around(s);
     acts.append(b);
   }
@@ -167,63 +171,62 @@ function routes(list) {
   return box;
 }
 // Sellers with their beats, shown until a beat, search or location is chosen.
-const tally = (list) => ({
-  old: list.filter((s) => s.kind === 'existing').length,
-  fresh: list.filter((s) => s.kind !== 'existing').length,
-  high: list.filter((s) => s.kind === 'high').length,
-});
-function overview(box) {
-  const only = $('seller').value, active = new Set(stores.filter((s) => s.kind !== 'existing').map((s) => s.seller));
-  const rank = (n) => n === NONE ? 1 : active.has(n) ? 0 : 2; // sellers with new shops come first
-  for (const name of [...new Set(stores.map((s) => s.seller))].sort((a, b) => rank(a) - rank(b) || natural(a, b))) {
-    if (only && name !== only) continue;
-    const mineOnly = stores.filter((s) => s.seller === name), t = tally(mineOnly);
-    const beats = [...new Set(mineOnly.map((s) => s.beat))].sort(natural);
+const isOld = (s) => s.kind === 'existing';
+const highs = (list) => list.filter((s) => s.kind === 'high').length;
+const noun = () => side === 'old' ? 'existing store' : 'new shop';
+function overview(box, list) {
+  const only = $('seller').value, groups = new Map();
+  for (const s of list) groups.set(s.seller, [...(groups.get(s.seller) || []), s]);
+  for (const name of [...groups.keys()].sort((a, b) => (a === NONE) - (b === NONE) || natural(a, b))) {
+    const own = groups.get(name), beats = [...new Set(own.map((s) => s.beat))].sort(natural), hot = highs(own);
     const d = el('details', 'seller'), h = el('summary');
     d.open = !!only;
-    h.append(el('b', '', name), el('span', 'sub', `${count(beats.length, 'beat')}, ${count(t.old, 'existing store')}, ${count(t.fresh, 'new shop')}, ${t.high.toLocaleString('en-IN')} High priority`));
+    h.append(el('b', '', name), el('span', 'sub', [count(beats.length, 'beat'), count(own.length, noun()), hot ? hot.toLocaleString('en-IN') + ' High priority' : ''].filter(Boolean).join(', ')));
     d.append(h);
     for (const beat of beats) {
-      const c = tally(mineOnly.filter((s) => s.beat === beat)), b = el('button', 'beat');
+      const here = own.filter((s) => s.beat === beat), hi = highs(here), b = el('button', 'beat'), n = el('span', '', here.length + (hi ? ' new, ' : ''));
       b.type = 'button';
-      b.append(el('b', '', beat), el('span', 'hi', c.high ? c.high + ' High' : ''), el('span', 'sub', `${c.old} existing, ${c.fresh} new`));
-      b.onclick = () => { $('seller').value = name; beatOptions(); $('beat').value = beat; limit = PAGE; render(true); $('count').scrollIntoView({block: 'start'}); };
+      if (hi) n.append(el('span', 'hi', hi + ' High'));
+      b.append(el('b', '', beat), n);
+      b.onclick = () => { $('seller').value = name; beatOptions(); $('beat').value = beat; limit = PAGE; render(true); scrollTo({top: 0}); };
       d.append(b);
     }
     box.append(d);
   }
 }
-function current() {
-  const show = $('show').value, q = $('q').value.trim().toLowerCase(), max = +$('km').value;
+// Everything that matches the filters, on both sides of the slide.
+function matches() {
+  const q = $('q').value.trim().toLowerCase(), max = +$('km').value;
   let list = stores.filter((s) => (!$('seller').value || s.seller === $('seller').value)
     && (!$('beat').value || s.beat === $('beat').value)
-    && (!show || s.kind === show || (show === 'new' && s.kind === 'high')) && (!q || s.find.includes(q)));
-  if (!me) {
-    const day = (s) => s.kind === 'existing' ? -1 : +s.visit_day || 0;
-    return list.sort((a, b) => natural(a.seller, b.seller) || natural(a.beat, b.beat) || day(a) - day(b) || (a.stop || 0) - (b.stop || 0) || natural(a.name, b.name));
-  }
+    && (!highOnly || s.kind !== 'new') && (!q || s.find.includes(q)));
+  if (!me) return list.sort((a, b) => natural(a.seller, b.seller) || natural(a.beat, b.beat) || (a.visit_day || 0) - (b.visit_day || 0) || (a.stop || 0) - (b.stop || 0) || natural(a.name, b.name));
   list = list.filter((s) => s.at);
   for (const s of list) s.km = km(me.at, s.at);
   list.sort((a, b) => a.km - b.km);
-  current.nearest = list[0];
+  matches.nearest = list.find((s) => isOld(s) === (side === 'old'));
   return list.filter((s) => s.km <= max);
 }
 function render(moveMap) {
-  const list = current(), box = $('list');
-  const chosen = me || $('beat').value || $('show').value || $('q').value.trim();
-  const fresh = list.filter((s) => s.kind !== 'existing').length;
+  const all = matches(), old = all.filter(isOld), fresh = all.filter((s) => !isOld(s)), list = side === 'old' ? old : fresh, box = $('list');
+  const chosen = me || $('beat').value || highOnly || $('q').value.trim();
+  $('slide').classList.toggle('old', side === 'old');
+  for (const [id, on, n] of [['showNew', side === 'new', fresh], ['showOld', side === 'old', old]]) {
+    $(id).setAttribute('aria-pressed', on);
+    $(id).querySelector('span').textContent = n.length.toLocaleString('en-IN');
+  }
+  $('gps').setAttribute('aria-pressed', !!me && !me.store);
+  $('home').setAttribute('aria-pressed', !me && !highOnly);
+  $('high').setAttribute('aria-pressed', highOnly);
   box.replaceChildren();
   drawMap(list, chosen);
   if (moveMap) fit(list);
-  document.querySelector('main').classList.toggle('home', !chosen);
-  $('home').setAttribute('aria-pressed', !chosen);
-  $('high').setAttribute('aria-pressed', !me && $('show').value === 'high');
   $('more').hidden = !chosen || list.length <= limit;
-  $('count').textContent = `${count(fresh, 'new shop')}, ${count(list.length - fresh, 'existing store')}`;
-  if (!chosen) { overview(box); return; }
+  $('count').textContent = count(list.length, highOnly && side === 'new' ? 'High priority shop' : noun()) + ($('beat').value ? ` on ${$('beat').value}` : '');
+  if (!chosen && list.length) { overview(box, list); return; }
   if (!list.length) {
-    const n = me && current.nearest;
-    box.append(el('p', 'sub', n ? `Nothing within ${$('km').value} km. The nearest match is ${n.name}, ${far(n.km)} away.${n.km <= 10 ? ' Choose a longer distance.' : ''}` : 'No shops match. Change the filters.'));
+    const n = me && matches.nearest;
+    box.append(el('p', 'sub', n ? `Nothing within ${$('km').value} km. The nearest match is ${n.name}, ${far(n.km)} away.${n.km <= 10 ? ' Choose a longer distance.' : ''}` : `No ${noun()}s here. ${(side === 'old' ? fresh : old).length ? 'Slide to ' + (side === 'old' ? 'New' : 'Existing') + ' to see the others.' : 'Change the filters.'}`));
     return;
   }
   if (me) {
@@ -231,8 +234,9 @@ function render(moveMap) {
     if (near.length > 1) { r.append(link(route(near), `Route through the nearest ${near.length}`, 'btn')); box.append(r); }
   }
   let last = '';
+  const plain = side === 'old' && $('beat').value; // one beat, no visit days: the count above says it all
   for (const s of list.slice(0, limit)) {
-    if (!me) {
+    if (!me && !plain) {
       const key = [s.seller, s.beat, s.kind === 'existing' ? 'existing' : s.visit_day].join('|');
       if (key !== last) {
         last = key;
@@ -256,8 +260,8 @@ function locate() {
   navigator.geolocation.getCurrentPosition((p) => {
     if (me?.store) reset();
     me = {at: [p.coords.latitude, p.coords.longitude], accuracy: p.coords.accuracy};
-    $('gps').disabled = false; $('gps').textContent = 'Update my location'; $('kmBox').hidden = false;
-    say(`Showing the nearest shops first. Your location is accurate to about ${far(me.accuracy / 1000)}.`);
+    $('gps').disabled = false; $('kmBox').hidden = false;
+    say(`Nearest first. Your location is accurate to about ${far(me.accuracy / 1000)}.`);
     limit = PAGE; render(true);
   }, (e) => {
     $('gps').disabled = false;
@@ -269,15 +273,15 @@ function locate() {
 
 // ---------- views ----------
 function reset() {
-  me = null; limit = PAGE;
-  for (const id of ['seller', 'beat', 'show', 'q']) $(id).value = '';
-  $('kmBox').hidden = true; $('gps').textContent = 'Find shops near me';
+  me = null; limit = PAGE; highOnly = false;
+  for (const id of ['seller', 'beat', 'q']) $(id).value = '';
+  $('kmBox').hidden = true;
   beatOptions(); say('');
 }
 function around(store) {
   reset();
   me = {at: store.at, store};
-  $('show').value = 'new'; $('kmBox').hidden = false;
+  side = 'new'; $('kmBox').hidden = false;
   say(`New shops near ${store.name} (${store.beat}), nearest first.`);
   render(true); scrollTo({top: 0});
 }
@@ -289,10 +293,32 @@ function beatOptions() {
   options('beat', 'All beats', [...new Set(stores.filter((s) => !seller || s.seller === seller).map((s) => s.beat))].sort(natural));
 }
 $('gps').onclick = locate;
-$('home').onclick = () => { reset(); render(true); };
-$('high').onclick = () => { reset(); $('show').value = 'high'; render(true); };
+$('home').onclick = () => { reset(); render(true); scrollTo({top: 0}); };
+$('high').onclick = () => { reset(); side = 'new'; highOnly = true; render(true); scrollTo({top: 0}); };
+function slideTo(to) {
+  if (to === side) return;
+  side = to; limit = PAGE;
+  if (to === 'old') highOnly = false;
+  render(true);
+}
+$('showNew').onclick = () => slideTo('new');
+$('showOld').onclick = () => slideTo('old');
+// Swipe the list left for Existing, right for New.
+let from = null;
+$('results').addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, {passive: true});
+$('results').addEventListener('touchend', (e) => {
+  if (!from) return;
+  const x = e.changedTouches[0].clientX - from.clientX, y = e.changedTouches[0].clientY - from.clientY;
+  if (Math.abs(x) > 70 && Math.abs(x) > 2.5 * Math.abs(y)) slideTo(x < 0 ? 'old' : 'new');
+}, {passive: true});
+$('flip').onclick = () => {
+  const on = document.body.classList.toggle('showmap');
+  $('flip').setAttribute('aria-pressed', on);
+  $('flip').lastChild.textContent = on ? 'List' : 'Map';
+  if (on) { scrollTo({top: 0}); render(true); }
+};
 $('seller').onchange = () => { beatOptions(); limit = PAGE; render(true); };
-for (const id of ['beat', 'show', 'km']) $(id).onchange = () => { limit = PAGE; render(true); };
+for (const id of ['beat', 'km']) $(id).onchange = () => { limit = PAGE; render(true); };
 let wait;
 $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { limit = PAGE; render(true); }, 250); };
 $('filters').onsubmit = (e) => e.preventDefault();
