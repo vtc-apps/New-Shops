@@ -11,13 +11,20 @@
 <header>
   <h1>New Shops</h1>
   <p>Existing and new stores by seller and beat, Delhi NCR</p>
-  <nav aria-label="Views">
+  <nav aria-label="Views" id="views">
     <button id="gps" class="go" type="button">Find shops near me</button>
     <button id="home" type="button">Sellers and beats</button>
     <button id="high" type="button">High priority new shops</button>
   </nav>
   <p id="msg" role="status"></p>
 </header>
+<form id="lock" hidden>
+  <h2>Sign in</h2>
+  <label>Password<input id="pass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required></label>
+  <label class="tick"><input id="keep" type="checkbox"> Stay signed in on this phone</label>
+  <button id="open" class="go" type="submit">Open the app</button>
+  <p id="lockMsg" role="alert"></p>
+</form>
 <form id="filters">
   <label>Seller<select id="seller"></select></label>
   <label>Beat<select id="beat"></select></label>

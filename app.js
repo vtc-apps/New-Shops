@@ -25,15 +25,58 @@ function parseCsv(text) {
   const [head, ...body] = rows.filter((r) => r.length > 1);
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h.replace(/^\ufeff/, ''), r[i] ?? ''])));
 }
-async function load(file, kind) {
-  const r = await fetch(file);
-  if (!r.ok) throw new Error(file + ' ' + r.status);
-  return parseCsv(await r.text()).map((s) => ({
+function toStores(csv, kind) {
+  return parseCsv(csv).map((s) => ({
     ...s, kind: kind === 'new' && s.priority === 'High' ? 'high' : kind,
     at: s.lat && s.lon ? [+s.lat, +s.lon] : null,
     seller: s.seller || NONE, beat: s.beat || 'No beat',
     find: [s.name, s.address, s.id].join(' ').toLowerCase(),
   }));
+}
+
+// ---------- locked data ----------
+// On a public host the lists come only as data/stores.enc: 16 bytes salt, 12 bytes iv, then AES-GCM data.
+const SAVED = 'new-shops-key', b64 = (u) => btoa(String.fromCharCode(...u)), un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function unlock(file, bits) {
+  const key = await crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: file.slice(16, 28)}, key, file.slice(28))));
+}
+async function toBits(password, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000}, base, 256));
+}
+const remember = (v) => { try { v ? localStorage.setItem(SAVED, v) : localStorage.removeItem(SAVED); } catch { /* storage is off */ } };
+async function signIn() {
+  const r = await fetch('data/stores.enc', {cache: 'no-cache'});
+  if (!r.ok) throw new Error('stores.enc ' + r.status);
+  const file = new Uint8Array(await r.arrayBuffer());
+  let saved = null;
+  try { saved = localStorage.getItem(SAVED); } catch { /* storage is off */ }
+  if (saved) { try { return await unlock(file, un64(saved)); } catch { remember(null); } }
+  showApp(false);
+  return new Promise((done) => {
+    $('lock').onsubmit = async (e) => {
+      e.preventDefault();
+      $('open').disabled = true; $('lockMsg').textContent = '';
+      try {
+        const bits = await toBits($('pass').value.trim(), file.slice(0, 16)), data = await unlock(file, bits);
+        if ($('keep').checked) remember(b64(bits));
+        $('pass').value = '';
+        showApp(true); done(data);
+      } catch { $('lockMsg').textContent = 'That password is not right. Check it and try again.'; }
+      $('open').disabled = false;
+    };
+  });
+}
+function showApp(on) {
+  $('lock').hidden = on;
+  for (const e of [$('views'), $('filters'), document.querySelector('main')]) e.hidden = !on;
+}
+async function lists() {
+  // A private host serves the plain lists; a public one has only the locked file.
+  const r = await Promise.all(['data/existing-stores.csv', 'data/new-stores.csv'].map((f) => fetch(f)));
+  if (r.every((x) => x.ok)) return {existing: await r[0].text(), fresh: await r[1].text()};
+  return signIn();
 }
 
 // ---------- helpers ----------
@@ -253,7 +296,8 @@ $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { limit = P
 $('filters').onsubmit = (e) => e.preventDefault();
 $('more').onclick = () => { limit += PAGE; render(false); };
 
-Promise.all([load('data/existing-stores.csv', 'existing'), load('data/new-stores.csv', 'new')]).then(([a, b]) => {
+lists().then((d) => {
+  const a = toStores(d.existing, 'existing'), b = toStores(d.fresh, 'new');
   stores = [...a, ...b];
   options('seller', 'All sellers', [...new Set(stores.map((s) => s.seller))].sort(natural));
   // The existing store on the same beat that each new shop is closest to.

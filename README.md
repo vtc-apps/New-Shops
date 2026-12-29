@@ -12,7 +12,7 @@ A web app for field sellers: every seller and beat, the new shops to visit, and 
 
 ## Run it
 
-There is nothing to build. Add the two files described in `data/README.md`, then:
+There is nothing to build. Add the two files described in `data/README.md`, or use the locked file and its password, then:
 
 ```
 python3 -m http.server 8000
@@ -20,9 +20,12 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. On a phone, browsers allow GPS only on an https address.
 
-## Live site
+## Live sites
 
-https://newshop.srv2313559.hstgr.cloud, behind a password. The server copies the code from the `main` branch each time its `new-shop` project is deployed, and keeps its own copy of the store data.
+- **GitHub Pages**: https://vtc-apps.github.io/New-Shops/. The store data is in `data/stores.enc`, encrypted with a password that the app asks for.
+- **Hostinger**: https://newshop.srv2313559.hstgr.cloud, behind a password.
+
+The server copies the code from the `main` branch each time its `new-shop` project is deployed, and keeps its own copy of the store data.
 
 ## Libraries
 

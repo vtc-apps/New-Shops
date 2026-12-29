@@ -14,6 +14,9 @@ button,a.btn{font:inherit;font-weight:600;border:1px solid var(--line);border-ra
 button:disabled{opacity:.6;cursor:wait}
 :focus-visible{outline:3px solid #7db7ff;outline-offset:2px}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px;margin-bottom:14px}
+#lock{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);max-width:420px;margin:20px 16px}#lock h2{margin:0}
+.tick{display:flex!important;align-items:center;gap:8px;font-size:15px!important;grid-column:auto!important}.tick input{width:20px;height:20px}
+#lockMsg{color:#a3260b}
 label{display:grid;gap:3px;font-size:13px;color:var(--mut);min-width:0}
 select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
 main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start;padding-bottom:40px}
