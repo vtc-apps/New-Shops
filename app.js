@@ -204,11 +204,15 @@ function matches() {
   list = list.filter((s) => s.at);
   for (const s of list) s.km = km(me.at, s.at);
   list.sort((a, b) => a.km - b.km);
-  matches.nearest = list.find((s) => isOld(s) === (side === 'old'));
+  matches.byDistance = list;
   return list.filter((s) => s.km <= max);
 }
 function render(moveMap) {
-  const all = matches(), old = all.filter(isOld), fresh = all.filter((s) => !isOld(s)), list = side === 'old' ? old : fresh, box = $('list');
+  const all = matches(), old = all.filter(isOld), fresh = all.filter((s) => !isOld(s)), box = $('list');
+  let list = side === 'old' ? old : fresh;
+  // Nothing in range: show the closest ones anyway, so Near me always gives an answer.
+  const wider = me && !list.length ? matches.byDistance.filter((s) => isOld(s) === (side === 'old')).slice(0, 20) : [];
+  if (wider.length) list = wider;
   const chosen = me || $('beat').value || highOnly || $('q').value.trim();
   $('slide').classList.toggle('old', side === 'old');
   for (const [id, on, n] of [['showNew', side === 'new', fresh], ['showOld', side === 'old', old]]) {
@@ -222,13 +226,13 @@ function render(moveMap) {
   drawMap(list, chosen);
   if (moveMap) fit(list);
   $('more').hidden = !chosen || list.length <= limit;
-  $('count').textContent = count(list.length, highOnly && side === 'new' ? 'High priority shop' : noun()) + ($('beat').value ? ` on ${$('beat').value}` : '');
+  $('count').textContent = (wider.length ? 'Nearest ' : '') + count(list.length, highOnly && side === 'new' ? 'High priority shop' : noun()) + ($('beat').value ? ` on ${$('beat').value}` : '');
   if (!chosen && list.length) { overview(box, list); return; }
   if (!list.length) {
-    const n = me && matches.nearest;
-    box.append(el('p', 'sub', n ? `Nothing within ${$('km').value} km. The nearest match is ${n.name}, ${far(n.km)} away.${n.km <= 10 ? ' Choose a longer distance.' : ''}` : `No ${noun()}s here. ${(side === 'old' ? fresh : old).length ? 'Slide to ' + (side === 'old' ? 'New' : 'Existing') + ' to see the others.' : 'Change the filters.'}`));
+    box.append(el('p', 'sub', `No ${noun()}s here. ${(side === 'old' ? fresh : old).length ? 'Slide to ' + (side === 'old' ? 'New' : 'Existing') + ' to see the others.' : 'Change the filters.'}`));
     return;
   }
+  if (wider.length) box.append(el('p', 'sub', `Nothing within ${far(+$('km').value).replace('.0', '')} of ${me.store ? me.store.name : 'you'}, so these are the closest. The first is ${far(list[0].km)} away.${list[0].km > 50 ? ' Nearby search covers Delhi NCR only, because stores elsewhere have no map location yet.' : ''}`));
   if (me) {
     const near = list.slice(0, 10), r = el('div', 'routes');
     if (near.length > 1) { r.append(link(route(near), `Route through the nearest ${near.length}`, 'btn')); box.append(r); }
@@ -253,22 +257,34 @@ function render(moveMap) {
 
 // ---------- GPS ----------
 function say(text, bad) { $('msg').textContent = text; $('msg').classList.toggle('bad', !!bad); }
-function locate() {
-  if (!window.isSecureContext || !navigator.geolocation) return say('Location works only when this page is opened from an https link.', true);
+const HELP = {
+  1: () => /iPhone|iPad/.test(navigator.userAgent)
+    ? 'Location is blocked. On iPhone, open Settings, Privacy & Security, Location Services, turn it on, then choose Safari (or Chrome) and allow While Using. Come back and tap Near me again.'
+    : 'Location is blocked. Tap the icon beside the web address, open Permissions, allow Location, then tap Near me again.',
+  2: () => 'Your phone could not find its location. Turn on Location in your phone settings, then tap Near me again.',
+  3: () => 'Finding your location took too long. Move near a window or outside, then tap Near me again.',
+};
+const position = (o) => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, o));
+async function locate() {
+  scrollTo({top: 0});
+  if (!window.isSecureContext || !navigator.geolocation) return say('Location does not work in this window. Open the link in Chrome or Safari.', true);
   $('gps').disabled = true;
-  say('Finding your location');
-  navigator.geolocation.getCurrentPosition((p) => {
-    if (me?.store) reset();
+  say('Finding your location. If your phone asks, tap Allow.');
+  try {
+    let p;
+    try { p = await position({enableHighAccuracy: true, timeout: 12000, maximumAge: 30000}); }
+    catch (e) { // indoors, GPS often fails where Wi-Fi and mobile masts still work
+      if (e.code === 1) throw e;
+      say('Still looking for your location.');
+      p = await position({enableHighAccuracy: false, timeout: 20000, maximumAge: 300000});
+    }
+    if (!me || me.store) reset(); // start clean, so an old seller or beat does not hide nearby shops
     me = {at: [p.coords.latitude, p.coords.longitude], accuracy: p.coords.accuracy};
-    $('gps').disabled = false; $('kmBox').hidden = false;
-    say(`Nearest first. Your location is accurate to about ${far(me.accuracy / 1000)}.`);
-    limit = PAGE; render(true);
-  }, (e) => {
-    $('gps').disabled = false;
-    say({1: 'Location is blocked. Allow location for this site in your browser settings, then try again.',
-      2: 'Your phone could not find its location. Turn on GPS and try again.',
-      3: 'Finding your location took too long. Move to an open area and try again.'}[e.code], true);
-  }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 15000});
+    $('kmBox').hidden = false; limit = PAGE;
+    say(me.accuracy > 1000 ? `Your location is only accurate to about ${far(me.accuracy / 1000)}. Turn on precise location for better results.` : `Nearest first. Your location is accurate to about ${far(me.accuracy / 1000)}.`);
+    render(true);
+  } catch (e) { say((HELP[e.code] || HELP[2])() + (/FBAN|FBAV|Instagram|WhatsApp|; wv\)/.test(navigator.userAgent) ? ' If that does not help, open the link in Chrome or Safari instead of inside another app.' : ''), true); }
+  $('gps').disabled = false;
 }
 
 // ---------- views ----------
