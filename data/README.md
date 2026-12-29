@@ -1,6 +1,6 @@
 # Data files
 
-`stores.enc` is both lists below, encrypted. To update it, put the two CSV files in this folder and run `STORE_PASSWORD='...' node tools/lock-data.mjs`, then commit `stores.enc`. Use a long random password. Copies already published stay readable with the password they were locked with.
+`stores.enc` is both lists below, encrypted. To update it, put the two CSV files in this folder and run `STORE_PASSWORD='...' node tools/lock-data.mjs`, then commit `stores.enc`. The script leaves out phone numbers. Copies already published stay readable with the password they were locked with.
 
 The app needs two files in this folder. They are not in the repository because it is public and they hold customer details.
 
