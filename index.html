@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Shops</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>New Shops</h1>
+  <p>Existing and new stores by seller and beat, Delhi NCR</p>
+  <nav aria-label="Views">
+    <button id="gps" class="go" type="button">Find shops near me</button>
+    <button id="home" type="button">Sellers and beats</button>
+    <button id="high" type="button">High priority new shops</button>
+  </nav>
+  <p id="msg" role="status"></p>
+</header>
+<form id="filters">
+  <label>Seller<select id="seller"></select></label>
+  <label>Beat<select id="beat"></select></label>
+  <label>Show<select id="show">
+    <option value="">New and existing</option><option value="new">New stores only</option>
+    <option value="high">High priority new only</option><option value="existing">Existing stores only</option>
+  </select></label>
+  <label id="kmBox" hidden>Distance<select id="km">
+    <option value="0.5">Within 500 m</option><option value="1">Within 1 km</option><option value="2" selected>Within 2 km</option>
+    <option value="5">Within 5 km</option><option value="10">Within 10 km</option>
+  </select></label>
+  <label>Search<input id="q" type="search" placeholder="Name, address or ID"></label>
+</form>
+<main>
+  <section id="mapBox">
+    <div id="map"></div>
+    <p class="key"><i class="new"></i>New <i class="high"></i>New, High priority <i class="existing"></i>Existing <i class="me"></i>You</p>
+  </section>
+  <section id="results"><h2 id="count" aria-live="polite">Loading stores</h2><div id="list"></div>
+    <button id="more" type="button" hidden>Show more stores</button></section>
+</main>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

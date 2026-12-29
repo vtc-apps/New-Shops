@@ -1,0 +1,2 @@
+# Store lists hold customer names, addresses and phone numbers. Keep them out of a public repo.
+data/*.csv
